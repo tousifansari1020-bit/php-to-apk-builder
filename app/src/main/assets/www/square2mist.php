@@ -15,7 +15,7 @@ function jmut($file, $fn, $list = true) { $f = fopen($file, 'c+'); flock($f, LOC
 function mutate($fn) { global $DB; return jmut($DB, $fn); }
 function songs() { global $DB; return jget($DB); }
 function can($s) { global $ME, $UID; return $ME && (!empty($ME['admin']) || (($s['owner'] ?? null) === $UID)); }
-function pub($s) { global $UID, $UN; $s['lrc'] = !empty($s['lyrics']) ? 1 : 0; $s['fmt'] = strtoupper($s['ext'] ?? ''); $s['pub'] = (int)($s['pub'] ?? 0); $s['by'] = $UID ? ($UN[$s['owner'] ?? ''] ?? '') : ''; $s['own'] = ($UID && ($s['owner'] ?? null) === $UID) ? 1 : 0; $s['mine'] = can($s) ? 1 : 0; if (empty($s['mine'])) unset($s['d']); unset($s['ext'], $s['lyrics'], $s['owner']); return $s; }
+function pub($s) { global $UID, $UN; $s['lrc'] = !empty($s['lyrics']) ? 1 : 0; $s['fmt'] = strtoupper($s['ext'] ?? ''); $s['pub'] = (int)($s['pub'] ?? 0); $s['by'] = $UN[$s['owner'] ?? ''] ?? ''; $s['own'] = ($UID && ($s['owner'] ?? null) === $UID) ? 1 : 0; $s['mine'] = can($s) ? 1 : 0; if (empty($s['mine'])) unset($s['d']); unset($s['ext'], $s['lyrics'], $s['owner']); return $s; }
 function visible($s) { global $UID; return (int)($s['pub'] ?? 0) <= time() || ($UID && ($s['owner'] ?? null) === $UID); }
 function vsongs() { return array_values(array_filter(songs(), 'visible')); }
 function chs() { global $D; return jget("$D/channels.php"); }
@@ -112,7 +112,7 @@ if ($a = $_GET['api'] ?? null) {
     rlclear("l:$IP"); loginAs($u); out(meOut());
   }
   if ($a === 'logout') { session_start(); $_SESSION = []; session_destroy(); out(['ok' => 1]); }
-  if (!$UID && !in_array($a, array_merge($open, ['list', 'stream', 'cover', 'avatar']))) out(['error' => 'Please log in', 'auth' => 1], 401);
+  if (!$UID && !in_array($a, $open)) out(['error' => 'Please log in', 'auth' => 1], 401);
   if ($a === 'avatar') { $id = preg_replace('/[^a-f0-9]/', '', $_GET['id'] ?? ''); $g = glob("$U/ch$id.cover.*"); if (!$g) { http_response_code(404); exit; } header('Content-Type: '.IMG[pathinfo($g[0], PATHINFO_EXTENSION)]); header('Cache-Control: public,max-age=31536000'); readfile($g[0]); exit; }
   if ($a === 'chcreate') {
     $n = mb_substr(trim(strip_tags($_POST['name'] ?? '')), 0, 60); if (mb_strlen($n) < 2) out(['error' => 'Artist name must be at least 2 characters'], 400);
@@ -291,16 +291,13 @@ JS;
   }
   if ($a === 'stream') {
     $s = $find($_GET['id'] ?? ''); $p = $s ? "$U/{$s['id']}.{$s['ext']}" : ''; if (!$s || !visible($s) || !is_file($p)) { http_response_code(404); exit; }
-    $sz = filesize($p);
-    if (!$UID && $s['ext'] !== 'm4a') { $dur = (float)($s['dur'] ?? 0); $sz = min($sz, $dur > 0 ? max(65536, (int)ceil($sz * min(1, 31 / $dur))) : 520000); } /* guests only get the first ~30 seconds */
-    $st = 0; $en = $sz - 1;
+    $sz = filesize($p); $st = 0; $en = $sz - 1;
     header('Accept-Ranges: bytes'); header('Content-Type: '.MIME[$s['ext']]);
     if (isset($_SERVER['HTTP_RANGE']) && preg_match('/bytes=(\d*)-(\d*)/', $_SERVER['HTTP_RANGE'], $m)) {
       if ($m[1] !== '') $st = (int)$m[1]; if ($m[2] !== '') $en = min((int)$m[2], $sz - 1);
       if ($m[1] === '' && $m[2] !== '') { $st = max(0, $sz - (int)$m[2]); $en = $sz - 1; }
       http_response_code(206); header("Content-Range: bytes $st-$en/$sz");
     }
-    if ($st >= $sz) { http_response_code(416); header("Content-Range: bytes */$sz"); exit; }
     header('Content-Length: '.($en - $st + 1)); $h = fopen($p, 'rb'); fseek($h, $st); $left = $en - $st + 1;
     while ($left > 0 && !feof($h)) { $b = fread($h, min(65536, $left)); echo $b; $left -= strlen($b); flush(); } exit;
   }
@@ -382,10 +379,6 @@ a.ghost,a.pri{text-decoration:none;display:inline-block}
 .playing .dial.on .eqi u{animation:eqb .9s ease-in-out infinite alternate}.playing .dial.on .eqi u:nth-child(2){animation-delay:.2s}.playing .dial.on .eqi u:nth-child(3){animation-delay:.4s}@keyframes eqb{from{height:3px}to{height:12px}}
 @media(prefers-reduced-motion:reduce){.playing .dial.on .eqi u{animation:none}.dial:hover{transform:none}}
 @media(max-width:760px){.dgrid{max-width:none;gap:10px}.dial{border-radius:18px}.dial .dt b{font-size:12px}}
-#gb{position:fixed;top:12px;right:16px;z-index:6;display:flex;gap:8px}#gb[hidden]{display:none}#gb button{padding:8px 16px;border-radius:99px;font-weight:700}
-.gbn{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:rgb(33 46 55/.6);border:1px solid var(--ln);border-radius:16px;padding:14px 18px;margin:12px 0 0;max-width:640px}.gbn b{display:block}.gbn span{color:var(--mu);font-size:14px}
-.pvw{font-style:normal;font-size:11px;background:var(--rs);color:var(--ac);border-radius:99px;padding:1px 8px;margin-left:6px;font-weight:600}
-body.guest .pls{display:none}body.guest .pwa{right:200px}
 .rt .tx{font-size:13px;font-weight:600;padding:4px 12px;border-radius:99px;border:1px solid var(--ln)}.rt .tx:hover{color:var(--tx)}
 .row{display:grid;grid-template-columns:28px 44px 1fr 1fr 32px 44px 32px;gap:12px;align-items:center;padding:6px 10px;border-radius:10px;cursor:pointer}
 .row:hover{background:rgb(33 46 55/.7)}.row.on .t b{color:var(--ac)}.row .n,.row small,.row .al,.row .d{color:var(--mu);font-size:13px}.t{min-width:0}.t b,.al{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.t small{display:block}
@@ -432,8 +425,7 @@ main{padding:20px 16px}#player{grid-template-columns:1fr auto;padding:0 12px}.rt
 </footer></div>
 <aside id="np"><div id="na"></div><h3 id="nt">Nothing playing</h3><small id="nr" style="color:var(--mu)"></small><canvas id="cv" width="320" height="80"></canvas><div class="tabs"><button class="on" data-t="q">Up next</button><button data-t="l">Lyrics</button><button data-t="e">Equalizer</button><button data-t="c">Comments</button></div><div id="nq"></div><div id="ly" hidden></div><div id="eqp" hidden></div><div id="cmp" hidden></div></aside>
 <button id="me" hidden aria-label="Account menu"></button>
-<div id="gb" hidden><button class="ghost" data-gate="login">Log in</button><button class="pri" data-gate="signup">Sign up</button></div>
-<div id="auth" hidden><div class="ab"><button id="ax" class="ghost" hidden aria-label="Close" style="float:right;padding:4px 12px">✕</button><div class="logo" style="padding:0 0 14px">Mist</div><h1 id="at">Welcome back</h1><p class="sub" id="as"></p>
+<div id="auth" hidden><div class="ab"><div class="logo" style="padding:0 0 14px">Mist</div><h1 id="at">Welcome back</h1><p class="sub" id="as"></p>
 <form id="af"><label id="an" hidden>Display name<input id="aname" maxlength="30" autocomplete="nickname"></label><label>Email<input type="email" id="aemail" required autocomplete="email"></label><label>Password<input type="password" id="ap" required autocomplete="current-password"></label><label class="chk"><input type="checkbox" id="asp"> Show password</label><p id="ae" role="alert"></p><button class="pri" id="ab" style="width:100%">Log in</button></form>
 <p class="sub" id="asw" style="margin:16px 0 0;text-align:center"></p></div></div>
 <audio id="au" preload="metadata"></audio><div id="toast"></div>
@@ -456,7 +448,7 @@ const fmt=t=>isFinite(t)&&t>0?Math.floor(t/60)+':'+String(Math.floor(t%60)).padS
 const hue=s=>{let h=0;for(const c of s.title+s.artist)h=(h*31+c.charCodeAt(0))%360;return h};
 const art=(s,c='')=>`<div class="art ${c}" style="--h:${hue(s)}">${s.cover?`<img src="?api=cover&id=${s.id}&v=${s.cover}" alt="" loading="lazy">`:`<span>${esc(s.title[0]||'?')}</span>`}</div>`;
 const byId=id=>S.songs.find(s=>s.id===id),cur=()=>S.queue[S.qi];
-const api=(a,body)=>fetch('?api='+a,body?{method:'POST',body,headers:{'X-CSRF':CSRF}}:{}).then(r=>{if(r.status===401){if(!GUEST){ME=null;showAuth()}return{error:'Please log in'}}return r.json()});
+const api=(a,body)=>fetch('?api='+a,body?{method:'POST',body,headers:{'X-CSRF':CSRF}}:{}).then(r=>{if(r.status===401){ME=null;showAuth();return{error:'Please log in'}}return r.json()});
 const profile=()=>({plays:S.plays,likes:S.likes,recent:S.recent.slice(0,20),subs:(S.subs||[]).map(x=>x.a)});
 const recs=(seed,n=12)=>api('recs',JSON.stringify({...profile(),seed,n}));
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -472,7 +464,7 @@ function load(){const s=byId(cur());if(!s)return;A.src='?api=stream&id='+s.id;vi
  S.plays[s.id]=(S.plays[s.id]||0)+1;S.recent=[s.id,...S.recent.filter(x=>x!==s.id)].slice(0,30);SV('plays',S.plays);SV('recent',S.recent);
  const f=new FormData();f.append('id',s.id);api('play',f);s.plays++;
  coverHue(s).then(h=>document.documentElement.style.setProperty('--h',h));document.title=s.title+' · Mist';
- $('#pa').innerHTML=art(s,'xs');$('#pt').textContent=s.title;$('#ps').innerHTML=arLink(s)+(GUEST?' <em class="pvw">30s preview</em>':'');$('#ph').dataset.id=s.id;
+ $('#pa').innerHTML=art(s,'xs');$('#pt').textContent=s.title;$('#ps').innerHTML=arLink(s);$('#ph').dataset.id=s.id;
  $('#na').innerHTML=art(s);$('#nt').textContent=s.title;$('#nr').innerHTML=arLink(s)+' · '+esc(s.album);
  if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.artist,album:s.album,artwork:s.cover?[{src:'?api=cover&id='+s.id+'&v='+s.cover}]:[]});
   navigator.mediaSession.setActionHandler('nexttrack',()=>next(0));navigator.mediaSession.setActionHandler('previoustrack',prev)}
@@ -484,7 +476,7 @@ async function next(auto){
  const r=await recs(cur(),8);if(r.length){S.songs.forEach(x=>r.find(y=>y.id===x.id)&&(x.why=r.find(y=>y.id===x.id).why));S.queue.push(...r.map(s=>s.id));S.qi++;load();toast('Autoplay: similar songs')}}
 function prev(){if(A.currentTime>3||S.qi<1){A.currentTime=0}else{S.qi--;load()}}
 const toggle=()=>{if(!A.src)return;A.paused?A.play():A.pause()};
-A.onended=()=>{if(GUEST){previewWall();return}if(SL.end){sleepOff(true);return}S.rep===2?(A.currentTime=0,A.play()):next(1)};
+A.onended=()=>{if(SL.end){sleepOff(true);return}S.rep===2?(A.currentTime=0,A.play()):next(1)};
 A.onplay=A.onpause=()=>{$('#bpp').innerHTML=ic(A.paused?'play':'pause')};
 A.ontimeupdate=()=>{const p=A.duration?A.currentTime/A.duration*1000:0;const k=$('#sk');k.value=p;k.style.setProperty('--p',p/10+'%');$('#tc').textContent=fmt(A.currentTime);$('#td').textContent=fmt(A.duration)};
 $('#sk').oninput=e=>{if(A.duration)A.currentTime=e.target.value/1000*A.duration};
@@ -501,12 +493,12 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
  if(e.code==='Space'){e.preventDefault();toggle()}else if(e.key==='ArrowRight')e.shiftKey?next(0):A.currentTime+=5;else if(e.key==='ArrowLeft')e.shiftKey?prev():A.currentTime-=5;else if(e.key==='m')$('#bm').click();else if(e.key==='l'&&cur())like(cur())});
 
 /* ---------- likes, playlists, menu ---------- */
-function like(id){if(!ME)return gate('like songs');const i=S.likes.indexOf(id);i<0?S.likes.push(id):S.likes.splice(i,1);SV('likes',S.likes);syncLikes();toast(i<0?'Added to Liked Songs':'Removed from Liked Songs');if(location.hash==='#/liked')route()}
+function like(id){const i=S.likes.indexOf(id);i<0?S.likes.push(id):S.likes.splice(i,1);SV('likes',S.likes);syncLikes();toast(i<0?'Added to Liked Songs':'Removed from Liked Songs');if(location.hash==='#/liked')route()}
 const syncLikes=()=>$$('[data-a=like]').forEach(b=>b.classList.toggle('on',S.likes.includes(b.dataset.id)));
 function savePls(){SV('pls',S.pls);drawPls()}
 const drawPls=()=>$('#pls').innerHTML=S.pls.map(p=>`<a href="#/pl/${p.id}">${esc(p.name)}</a>`).join('')||'<small style="padding:0 12px;color:var(--mu)">No playlists yet</small>';
 function newPl(ids=[]){const n=prompt('Playlist name');if(!n)return;const p={id:Date.now().toString(36),name:n.slice(0,60),ids};S.pls.push(p);savePls();toast('Created '+p.name);return p}
-function menu(id,btn,plid){if(!ME)return gate('use song options');closeMenu();const m=document.createElement('div');m.id='menu';
+function menu(id,btn,plid){closeMenu();const m=document.createElement('div');m.id='menu';
  m.innerHTML=`<button data-m="artist">Go to artist</button><button data-m="sub">${isSub(byId(id)?.artist)?'Unsubscribe from':'Subscribe to'} artist</button><button data-m="credits">View credits</button><button data-m="cm">Comments</button><button data-m="next">Play next</button><button data-m="queue">Add to queue</button><hr>${S.pls.map(p=>`<button data-m="pl:${p.id}">Add to ${esc(p.name)}</button>`).join('')}<button data-m="newpl">New playlist with song</button><hr>${byId(id)?.mine?`<button data-m="art">Change artwork</button>${byId(id)?.cover?'<button data-m="noart">Remove artwork</button>':''}`:''}<hr>${plid?'<button data-m="rm">Remove from this playlist</button>':''}${byId(id)?.mine?'<button data-m="del" style="color:#ff9b9b">Delete from library</button>':''}`;
  document.body.appendChild(m);const r=btn.getBoundingClientRect();m.style.top=Math.min(r.bottom,innerHeight-m.offsetHeight-10)+'px';m.style.left=Math.max(8,Math.min(r.left-170,innerWidth-220))+'px';
  m.onclick=async e=>{const k=e.target.dataset.m;if(!k)return;closeMenu();
@@ -534,8 +526,8 @@ const playBtn=l=>`<button class="pri" data-a="playall" data-l="${l}">Play</butto
 const V={
  home(){const h=new Date().getHours();if(!S.songs.length)return $('#view').innerHTML=empty();
   const rc=S.recent.map(byId).filter(Boolean).slice(0,12),nw=[...S.songs].sort((a,b)=>b.added-a.added).slice(0,12),gs=[...new Set(S.songs.map(s=>s.genre))];
-  $('#view').innerHTML=`<h1>${h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening'}</h1><p class="sub">${S.songs.length} songs in your library</p>${guestBanner()}${dialSection()}<h2>${GUEST?'Popular now':'Made for you'}</h2><div class="shelf" id="sh-recs"></div>${rc.length?`<h2>Recently played</h2><div class="shelf">${cards(rc,'rc')}</div>`:''}${subShelf()}${vShelf()}<h2>New uploads</h2><div class="shelf">${cards(nw,'nw')}</div><h2>Browse by genre</h2><div class="chips">${gs.map(g=>`<button data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>`;
-  (GUEST?Promise.resolve([...S.songs].sort((a,b)=>b.plays-a.plays||b.added-a.added).slice(0,12)):recs(null,12)).then(r=>{if(location.hash.match(/home|^$/))$('#sh-recs').innerHTML=cards(r,'recs')})},
+  $('#view').innerHTML=`<h1>${h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening'}</h1><p class="sub">${S.songs.length} songs in your library</p>${dialSection()}<h2>Made for you</h2><div class="shelf" id="sh-recs"></div>${rc.length?`<h2>Recently played</h2><div class="shelf">${cards(rc,'rc')}</div>`:''}${subShelf()}${vShelf()}<h2>New uploads</h2><div class="shelf">${cards(nw,'nw')}</div><h2>Browse by genre</h2><div class="chips">${gs.map(g=>`<button data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>`;
+  recs(null,12).then(r=>{if(location.hash.match(/home|^$/))$('#sh-recs').innerHTML=cards(r,'recs')})},
  search(){const gs=[...new Set(S.songs.map(s=>s.genre))];window.G=window.G||'';
   $('#view').innerHTML=`<h1>Search</h1><input class="search" id="q" placeholder="Songs, artists, albums" autofocus><div class="chips">${gs.map(g=>`<button data-g="${esc(g)}" class="${G===g?'on':''}">${esc(g)}</button>`).join('')}</div><div id="res"></div>`;
   const go=()=>{const q=$('#q').value.toLowerCase(),r=S.songs.filter(s=>(!G||s.genre===G)&&(s.title+s.artist+s.album+s.genre).toLowerCase().includes(q));const ar=q?[...new Set(S.songs.filter(s=>s.artist.toLowerCase().includes(q)).map(s=>s.artist))].slice(0,8):[];$('#res').innerHTML=(ar.length?`<h2>Artists</h2><div class="shelf">${artistCards(ar)}</div><h2>Songs</h2>`:'')+(r.length?rows(r,'sr'):'<p class="sub">No matches. Try another word or clear the genre.</p>')};
@@ -578,7 +570,7 @@ const V={
 };
 const NAV=[['home','Home'],['search','Search'],['library','Library'],['liked','Liked'],['subs','Subscribed'],['upload','Upload']];
 $('#nav').innerHTML=NAV.map(([r,t])=>`<a href="#/${r}" data-r="${r}">${ic({liked:'heart',upload:'up',library:'lib',subs:'bell'}[r]||r)}${t}</a>`).join('');
-function route(){if(!ME&&!GUEST)return;const[r,a]=(location.hash.slice(2)||'home').split('/');$$('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===r));if(GUEST&&!['home','search','library','a','artist'].includes(r))guestWall();else(V[r]||V.home)(a);$('#view').scrollTop=0;$('#np').classList.remove('open');syncLikes();drawSubs();dialSync()}
+function route(){if(!ME)return;const[r,a]=(location.hash.slice(2)||'home').split('/');$$('#nav a').forEach(x=>x.classList.toggle('on',x.dataset.r===r));(V[r]||V.home)(a);$('#view').scrollTop=0;$('#np').classList.remove('open');syncLikes();drawSubs();dialSync()}
 addEventListener('hashchange',route);
 
 /* ---------- credits, sleep timer, synced lyrics ---------- */
@@ -617,7 +609,7 @@ function parseLrc(t){const out=[],re=/\[(\d+):(\d+(?:[.:]\d+)?)\]/g;let off=0;
   const ts=[...raw.matchAll(re)];if(!ts.length)continue;const text=raw.replace(re,'').replace(/<\d+:\d+(?:[.:]\d+)?>/g,'').trim();
   for(const m of ts)out.push({t:+m[1]*60+parseFloat(m[2].replace(':','.'))-off,text})}
  return out.sort((a,b)=>a.t-b.t)}
-async function lyr(){const s=byId(cur()),ly=$('#ly');if(!s)return;if(GUEST){ly.className='';ly.innerHTML='<div class="lnote">Log in to see lyrics.</div>';return}LY.id=s.id;LY.idx=-1;LY.lines=[];LY.synced=false;
+async function lyr(){const s=byId(cur()),ly=$('#ly');if(!s)return;LY.id=s.id;LY.idx=-1;LY.lines=[];LY.synced=false;
  if(!s.lrc){ly.className='';ly.innerHTML=`<div class="lnote">No lyrics for this song yet.${s.mine?`<br><button class="ghost" data-ed="${s.id}" style="margin-top:10px">Add lyrics</button>`:''}</div>`;return}
  ly.innerHTML='<div class="lnote">Loading lyrics\u2026</div>';
  if(S.lc[s.id]===undefined){try{S.lc[s.id]=(await api('lyrics&id='+s.id)).lyrics}catch{S.lc[s.id]=''}}
@@ -639,7 +631,7 @@ const subIdx=a=>S.subs.findIndex(x=>x.a===a),isSub=a=>subIdx(a)>=0;
 const newCount=x=>S.songs.filter(s=>s.artist===x.a&&s.added*1000>x.seen).length;
 const subBtn=a=>`<button class="ghost subb${isSub(a)?' on':''}" data-sub="${esc(a)}">${isSub(a)?'Subscribed \u2713':'Subscribe'}</button>`;
 function syncSub(){$$('.subb').forEach(b=>{const on=isSub(b.dataset.sub);b.classList.toggle('on',on);b.textContent=on?'Subscribed \u2713':'Subscribe'})}
-function toggleSub(a){if(!ME)return gate('subscribe to artists');const i=subIdx(a);if(i>=0){S.subs.splice(i,1);toast('Unsubscribed from '+a)}else{S.subs.push({a,t:Date.now(),seen:Date.now()});toast('Subscribed to '+a)}
+function toggleSub(a){const i=subIdx(a);if(i>=0){S.subs.splice(i,1);toast('Unsubscribed from '+a)}else{S.subs.push({a,t:Date.now(),seen:Date.now()});toast('Subscribed to '+a)}
  SV('subs',S.subs);drawSubs();syncSub();showSubc(a);if(location.hash.startsWith('#/subs'))V.subs()}
 function markSeen(a){const x=S.subs[subIdx(a)];if(x&&newCount(x)){x.seen=Date.now();SV('subs',S.subs)}}
 const subsSorted=()=>[...S.subs].sort((a,b)=>a.a.localeCompare(b.a));
@@ -657,26 +649,26 @@ V.subs=()=>{
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sub]');if(b)toggleSub(b.dataset.sub)});
 
 /* ---------- accounts: login, sign up, per-user data ---------- */
-let CSRF='',ME=null,mode='login',GUEST=false;
+let CSRF='',ME=null,mode='login';
 const userData=()=>({likes:S.likes,plays:S.plays,recent:S.recent,pls:S.pls,subs:S.subs});
 function pushData(keep){clearTimeout(SV.t);SV.p=0;if(!ME)return Promise.resolve();return fetch('?api=savedata',{method:'POST',headers:{'X-CSRF':CSRF},body:JSON.stringify(userData()),keepalive:!!keep}).catch(()=>{})}
 addEventListener('pagehide',()=>{if(SV.p)pushData(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&SV.p)pushData(true)});
 function authMode(m){mode=m;const L=m==='login';$('#at').textContent=L?'Welcome back':'Create your account';$('#as').textContent=L?'Log in to pick up where you left off.':'Your likes, playlists and subscriptions are saved to your account.';
  $('#an').hidden=L;$('#aname').required=!L;$('#ab').textContent=L?'Log in':'Sign up';$('#ap').autocomplete=L?'current-password':'new-password';$('#ap').minLength=L?1:8;$('#ap').placeholder=L?'':'8+ characters';$('#ae').textContent='';
  $('#asw').innerHTML=L?'New to Mist? <a href="#" data-m="signup">Create an account</a>':'Already have an account? <a href="#" data-m="login">Log in</a>'}
-function showAuth(m){$('#auth').hidden=false;$('#app').inert=true;$('#me').hidden=true;$('#ax').hidden=!GUEST;authMode(m||'login');setTimeout(()=>$('#aemail').focus(),50)}
+function showAuth(){$('#auth').hidden=false;$('#app').inert=true;$('#me').hidden=true;authMode('login');setTimeout(()=>$('#aemail').focus(),50)}
 $('#asw').onclick=e=>{const a=e.target.closest('a[data-m]');if(a){e.preventDefault();authMode(a.dataset.m)}};
 $('#asp').onchange=e=>{$('#ap').type=e.target.checked?'text':'password'};
 $('#af').onsubmit=async e=>{e.preventDefault();const f=new FormData(),b=$('#ab');f.append('email',$('#aemail').value);f.append('password',$('#ap').value);
  if(mode==='signup'){f.append('name',$('#aname').value);f.append('import',JSON.stringify(userData()))}
  b.disabled=true;const r=await fetch('?api='+mode,{method:'POST',body:f,headers:{'X-CSRF':CSRF}}).then(x=>x.json()).catch(()=>({error:'Network error. Check your connection and try again.'}));b.disabled=false;
  if(r.error){$('#ae').textContent=r.error;return}
- $('#ap').value='';$('#asp').checked=false;$('#ap').type='password';['likes','plays','recent','pls','subs'].forEach(k=>localStorage.removeItem('mist.'+k));if(GUEST){location.reload();return}await enter(r)};
+ $('#ap').value='';$('#asp').checked=false;$('#ap').type='password';['likes','plays','recent','pls','subs'].forEach(k=>localStorage.removeItem('mist.'+k));await enter(r)};
 function drawMe(){const b=$('#me');b.hidden=!ME;if(ME){b.textContent=ME.name[0].toUpperCase();b.title=ME.name;const n=(S.notes||[]).filter(x=>!x.read).length;if(n)b.dataset.n=n;else delete b.dataset.n}}
 async function enter(r){CSRF=r.csrf;ME=r.user;const d=r.data||{};S.likes=d.likes||[];S.plays=d.plays||{};S.recent=d.recent||[];S.pls=d.pls||[];S.subs=d.subs||[];
  $('#auth').hidden=true;$('#app').inert=false;drawMe();drawPls();await refresh();drawMe();route();drawSubs();const nn=(S.notes||[]).filter(x=>!x.read).length;if(nn)toast(nn===1?'You have 1 new notification':'You have '+nn+' new notifications')}
 async function boot(){$('#app').inert=true;let r;try{r=await fetch('?api=me').then(x=>x.json())}catch{showAuth();$('#ae').textContent='Cannot reach the server. Connect to the internet to log in.';return}
- CSRF=r.csrf;if(!r.user)return enterGuest();await enter(r)}
+ CSRF=r.csrf;if(!r.user)return showAuth();await enter(r)}
 async function logout(){await pushData();try{await api('logout',new FormData())}catch{}try{(await caches.keys()).forEach(k=>caches.delete(k))}catch{}location.hash='';location.reload()}
 $('#me').onclick=e=>{e.stopPropagation();closeMenu();const m=document.createElement('div');m.id='menu';
  m.innerHTML=`<div style="padding:8px 12px"><b>${esc(ME.name)}</b><br><small style="color:var(--mu)">${esc(ME.email)}</small></div><hr><button data-u="nt">Notifications${(S.notes||[]).some(x=>!x.read)?' ('+S.notes.filter(x=>!x.read).length+')':''}</button><button data-u="acc">Account &amp; data</button><button data-u="stu">${myCh()?'Artist Studio':'Create Artist Channel'}${ME.admin&&S.ch.some(c=>c.status==='pending')?' ('+S.ch.filter(c=>c.status==='pending').length+')':''}</button><button data-u="out" style="color:#ff9b9b">Log out</button>`;
@@ -830,7 +822,7 @@ $('#be').onclick=()=>setTab('e');
 const cmWhen=t=>{const d=Date.now()/1000-t|0;return d<60?'just now':d<3600?(d/60|0)+'m ago':d<86400?(d/3600|0)+'h ago':d<2592000?(d/86400|0)+'d ago':new Date(t*1000).toLocaleDateString()};
 const cmText=t=>esc(t).replace(/\n/g,'<br>');
 function cmModal(id){const s=byId(id);if(!s)return;const m=modal(`<h3>Comments</h3><small style="color:var(--mu)">${esc(s.title)} \u00b7 ${esc(s.artist)}</small><div id="cmx" style="margin-top:12px"></div><div class="hd" style="margin-top:12px"><button class="ghost" data-x>Close</button></div>`);cmShow($('#cmx',m),id)}
-async function cmShow(el,sid){if(GUEST){el.innerHTML='<div class="lnote">Log in to read and write comments.<br><button class="pri" data-gate="login" style="margin-top:12px">Log in</button></div>';return}if(!sid){el.innerHTML='<div class="lnote">Play a song to read and write comments.</div>';return}
+async function cmShow(el,sid){if(!sid){el.innerHTML='<div class="lnote">Play a song to read and write comments.</div>';return}
  const st=el._cm&&el._cm.sid===sid?el._cm:(el._cm={sid,sort:'top',reply:null,prefill:'',open:new Set(),data:[]});
  if(!el._b){el._b=1;el.addEventListener('click',cmClick);el.addEventListener('change',e=>{if(e.target.dataset.cm==='sort'){el._cm.sort=e.target.value;cmDraw(el)}});
   el.addEventListener('input',e=>{if(e.target.matches('textarea')){const c=e.target.closest('.cc').querySelector('.cnt');if(c)c.textContent=500-e.target.value.length}});
@@ -899,22 +891,6 @@ document.addEventListener('click',e=>{const m=e.target.closest('[data-dm]');
  const t=e.target.closest('.dial');if(!t)return;const it=DIAL.items[+t.dataset.k];if(!it)return;const c=byId(cur());
  if(c&&it.match(c)){A.paused?A.play():A.pause()}else play(it.list,it.start)});
 A.addEventListener('play',dialSync);A.addEventListener('pause',dialSync);
-
-/* ---------- guest mode: 30 second previews without an account ---------- */
-const PV=30;
-const guestBanner=()=>GUEST?`<div class="gbn"><div><b>You are previewing Mist</b><span>Every song plays for 30 seconds. Sign up free to hear full songs, like tracks and make playlists.</span></div><div class="hd" style="margin:0"><button class="pri" data-gate="signup">Sign up free</button><button class="ghost" data-gate="login">Log in</button></div></div>`:'';
-function gate(what){modal(`<h3>Log in to ${esc(what)}</h3><p class="sub" style="margin:8px 0 14px">Create a free account to save your music, build playlists and hear full songs.</p><div class="hd"><button class="pri" data-gate="signup">Sign up free</button><button class="ghost" data-gate="login">Log in</button><button class="ghost" data-x>Not now</button></div>`)}
-const guestWall=()=>{$('#view').innerHTML=`<div class="empty"><h1>Log in to continue</h1><p>Create a free account to like songs, build playlists, subscribe to artists and upload music.</p><p style="margin-top:16px"><button class="pri" data-gate="signup">Sign up free</button> <button class="ghost" data-gate="login">Log in</button></p></div>`};
-function previewWall(){A.pause();if(A._w){toast('Preview ended. Log in to keep listening.');return}A._w=1;
- modal(`<h3>Enjoying the preview?</h3><p class="sub" style="margin:8px 0 14px">That was a 30 second preview. Sign up free to hear the full song, or log in if you already have an account.</p><div class="hd"><button class="pri" data-gate="signup">Sign up free</button><button class="ghost" data-gate="login">Log in</button><button class="ghost" data-x>Not now</button></div>`)}
-A.addEventListener('loadstart',()=>{A._w=0});
-A.addEventListener('timeupdate',()=>{if(!GUEST)return;const t=Math.min(A.currentTime,PV);$('#td').textContent='0:30';const k=$('#sk');k.value=t/PV*1000;k.style.setProperty('--p',t/PV*100+'%');if(A.currentTime>=PV)previewWall()});
-$('#sk').parentNode.addEventListener('input',e=>{if(GUEST&&e.target.id==='sk'){e.stopPropagation();A.currentTime=e.target.value/1000*PV}},true);
-async function enterGuest(){GUEST=true;document.body.classList.add('guest');$('#app').inert=false;$('#auth').hidden=true;$('#gb').hidden=false;
- $$('#nav a').forEach(a=>{if(['liked','subs','upload'].includes(a.dataset.r))a.style.display='none'});await refresh();route()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-gate]');if(b){closeModal();showAuth(b.dataset.gate)}});
-$('#ax').onclick=()=>{$('#auth').hidden=true;$('#app').inert=false};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&GUEST&&!$('#auth').hidden)$('#ax').click()});
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const t=e.target;if(!t.closest('#menu')&&!t.closest('[data-a=menu]'))closeMenu();if(t.closest('a'))return;

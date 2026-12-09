@@ -29,13 +29,13 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TARGET_URL = "file:///android_asset/index.html";
+    private static final String TARGET_URL = "http://127.0.0.1:8080/index.php";
     private static final String ALLOWED_HOST = "php.net";
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
     private View splashOverlay;
     private ValueCallback<Uri[]> filePathCallback;
-    
+    private PhpServerManager phpServerManager;
 
     private final ActivityResultLauncher<Intent> fileChooserLauncher =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -139,11 +139,9 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        if ("code".equals("url") && !isNetworkAvailable()) {
-            webView.loadUrl("file:///android_asset/offline.html");
-        } else {
-            webView.loadUrl(TARGET_URL);
-        }
+        phpServerManager = new PhpServerManager(this);
+        boolean started = phpServerManager.startServer();
+        webView.loadUrl(started ? TARGET_URL : "file:///android_asset/index.html");
     }
 
     private boolean isNetworkAvailable() {
@@ -164,7 +162,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        
+        if (phpServerManager != null) phpServerManager.stopServer();
         super.onDestroy();
     }
 }
