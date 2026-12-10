@@ -1,4 +1,4 @@
-package com.mist.app;
+package com.example.phpapp;
 
 import android.annotation.SuppressLint;
 import android.app.DownloadManager;
@@ -29,13 +29,13 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TARGET_URL = "http://127.0.0.1:8080/index.php";
-    private static final String ALLOWED_HOST = "php.net";
+    private static final String TARGET_URL = "https://listenify.infinityfreeapp.com/?i=3#/library";
+    private static final String ALLOWED_HOST = "listenify.infinityfreeapp.com";
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
     private View splashOverlay;
     private ValueCallback<Uri[]> filePathCallback;
-    private PhpServerManager phpServerManager;
+    
 
     private final ActivityResultLauncher<Intent> fileChooserLauncher =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -139,9 +139,11 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        phpServerManager = new PhpServerManager(this);
-        boolean started = phpServerManager.startServer();
-        webView.loadUrl(started ? TARGET_URL : "file:///android_asset/index.html");
+        if ("url".equals("url") && !isNetworkAvailable()) {
+            webView.loadUrl("file:///android_asset/offline.html");
+        } else {
+            webView.loadUrl(TARGET_URL);
+        }
     }
 
     private boolean isNetworkAvailable() {
@@ -162,7 +164,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (phpServerManager != null) phpServerManager.stopServer();
+        
         super.onDestroy();
     }
 }
