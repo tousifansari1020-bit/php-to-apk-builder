@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace 'com.example.phpapp'
+    namespace 'com.mist.app'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.example.phpapp"
+        applicationId "com.mist.app"
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName "1.0.0"
+        versionName "8.9.0.8"
     }
 
     buildTypes {

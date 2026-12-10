@@ -1,4 +1,4 @@
-package com.example.phpapp;
+package com.mist.app;
 
 import android.annotation.SuppressLint;
 import android.app.DownloadManager;
@@ -62,7 +62,7 @@ public class MainActivity extends AppCompatActivity {
         swipeRefresh = findViewById(R.id.swipeRefresh);
         splashOverlay = findViewById(R.id.splashOverlay);
 
-        swipeRefresh.setEnabled(true);
+        swipeRefresh.setEnabled(false);
         swipeRefresh.setOnRefreshListener(() -> webView.reload());
 
         WebSettings settings = webView.getSettings();
