@@ -29,7 +29,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TARGET_URL = "https://listenify.infinityfreeapp.com/?i=3#/library";
+    private static final String TARGET_URL = "https://listenify.infinityfreeapp.com";
     private static final String ALLOWED_HOST = "listenify.infinityfreeapp.com";
     private WebView webView;
     private SwipeRefreshLayout swipeRefresh;
@@ -55,7 +55,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setContentView(R.layout.activity_main);
 
         webView = findViewById(R.id.webview);
